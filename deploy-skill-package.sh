@@ -94,11 +94,20 @@ wait_for_builds() {
 endpoint_uri=$(jq -r '.manifest.apis.custom.endpoint.uri // "<none>"' "$manifest")
 if [[ -z "$SKILL_ID" ]]; then
   echo "creating skill (endpoint $endpoint_uri, locales ${locales[*]})"
-  if ! out=$(ask smapi create-skill-for-vendor --manifest "file:$manifest" 2>&1); then
-    echo "$out" >&2
+  # Only stdout holds the JSON response: the CLI writes a "[Warn]: This is an
+  # asynchronous operation" hint for the 202 response to stderr.
+  err=$(mktemp)
+  if ! out=$(ask smapi create-skill-for-vendor --manifest "file:$manifest" 2>"$err"); then
+    cat "$err" >&2
     exit 1
   fi
-  SKILL_ID=$(jq -r .skillId <<< "$out")
+  SKILL_ID=$(jq -r '.skillId // empty' <<< "$out" 2>/dev/null || true)
+  if [[ -z "$SKILL_ID" ]]; then
+    echo "skill may have been created, but its ID couldn't be read from:" >&2
+    echo "$out" >&2
+    echo "check with: ask smapi list-skills-for-vendor (don't rerun, or you get a duplicate)" >&2
+    exit 1
+  fi
   echo "created skill $SKILL_ID: store this ID, later runs must pass it as SKILL_ID"
 else
   echo "updating manifest (endpoint $endpoint_uri, locales ${locales[*]})"
