@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: shellcheck deploy-skill-package.sh
+      # Dry runs never call SMAPI, so no credentials are needed.
+      - name: Dry run keeps the skill.json endpoint
+        run: |
+          out=$(cd test && SKILL_ID=x DRY_RUN=1 ../deploy-skill-package.sh)
+          echo "$out"
+          grep -q '"uri": "https://example.com/"' <<< "$out"
+          grep -q '"sslCertificateType": "Wildcard"' <<< "$out"
+      - name: Dry run with endpoint and locale filter
+        run: |
+          out=$(cd test && SKILL_ID=x ENDPOINT=arn:aws:lambda:us-east-1:1:function:f LOCALES=de-DE DRY_RUN=1 ../deploy-skill-package.sh)
+          echo "$out"
+          grep -q '"uri": "arn:aws:lambda:us-east-1:1:function:f"' <<< "$out"
+          grep -q 'locales: de-DE$' <<< "$out"
+          ! grep -q 'en-US' <<< "$out"
+      - name: Missing skill ID fails without CREATE_IF_MISSING
+        run: |
+          ! (cd test && DRY_RUN=1 ../deploy-skill-package.sh)

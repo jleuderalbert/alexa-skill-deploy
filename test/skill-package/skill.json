@@ -1,0 +1,17 @@
+{
+  "manifest": {
+    "publishingInformation": {
+      "locales": {
+        "de-DE": { "name": "Test" },
+        "en-US": { "name": "Test" }
+      }
+    },
+    "apis": {
+      "custom": {
+        "endpoint": { "uri": "https://example.com/", "sslCertificateType": "Wildcard" },
+        "interfaces": [{ "type": "AUDIO_PLAYER" }]
+      }
+    },
+    "manifestVersion": "1.0"
+  }
+}

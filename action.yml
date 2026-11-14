@@ -1,0 +1,81 @@
+name: Deploy Alexa skill package
+description: >-
+  Uploads an ASK skill package (manifest + interaction models) to the
+  development stage of an Alexa skill via SMAPI and waits for the builds.
+author: jleuderalbert
+
+inputs:
+  skill-id:
+    description: Alexa skill ID (amzn1.ask.skill....).
+    required: true
+  ask-refresh-token:
+    description: >-
+      Login with Amazon refresh token of an ASK CLI profile with access to the
+      skill (`jq -r .profiles.default.token.refresh_token ~/.ask/cli_config`).
+    required: true
+  vendor-id:
+    description: Amazon developer vendor ID.
+    required: true
+  package-dir:
+    description: Skill package directory, relative to the workspace.
+    default: skill-package
+  endpoint:
+    description: >-
+      Optional custom endpoint URI written into the manifest (Lambda ARN or
+      https:// URL). Empty keeps the one in skill.json.
+    default: ''
+  locales:
+    description: Optional space-separated locales to deploy. Empty deploys all locales in skill.json.
+    default: ''
+  enable-testing:
+    description: Enable the skill for testing on the development stage ('true'/'false').
+    default: 'false'
+  dry-run:
+    description: Only print what would be uploaded ('true'/'false').
+    default: 'false'
+  ask-cli-version:
+    description: ask-cli npm version.
+    default: 2.30.7
+  node-version:
+    description: Node.js version for the ASK CLI.
+    default: '24'
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v5
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Install ASK CLI
+      shell: bash
+      env:
+        ASK_CLI_VERSION: ${{ inputs.ask-cli-version }}
+      run: npm install -g "ask-cli@$ASK_CLI_VERSION"
+
+    # The CLI's environment-variable profile doesn't work for smapi commands,
+    # so write a profile holding only the refresh token; the CLI fetches a
+    # fresh access token on first use.
+    - name: Configure ASK CLI
+      shell: bash
+      env:
+        ASK_REFRESH_TOKEN: ${{ inputs.ask-refresh-token }}
+        ASK_VENDOR_ID: ${{ inputs.vendor-id }}
+      run: |
+        mkdir -p ~/.ask
+        jq -n --arg rt "$ASK_REFRESH_TOKEN" --arg v "$ASK_VENDOR_ID" '{profiles: {default: {
+          vendor_id: $v,
+          token: {access_token: "", refresh_token: $rt, token_type: "bearer",
+                  expires_in: 0, expires_at: "1970-01-01T00:00:00.000Z"}}}}' > ~/.ask/cli_config
+        chmod 600 ~/.ask/cli_config
+
+    - name: Deploy skill package
+      shell: bash
+      env:
+        SKILL_ID: ${{ inputs.skill-id }}
+        PACKAGE_DIR: ${{ inputs.package-dir }}
+        ENDPOINT: ${{ inputs.endpoint }}
+        LOCALES: ${{ inputs.locales }}
+        ENABLE_TESTING: ${{ inputs.enable-testing == 'true' && '1' || '0' }}
+        DRY_RUN: ${{ inputs.dry-run == 'true' && '1' || '0' }}
+      run: '"$GITHUB_ACTION_PATH/deploy-skill-package.sh"'
