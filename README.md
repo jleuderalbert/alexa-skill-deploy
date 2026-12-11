@@ -1,3 +1,5 @@
+> **Archived (2026-12-12).** Development continues in a private repository; this repository is read-only and no longer maintained. Its last state stays available as a reference.
+
 # alexa-skill-deploy
 
 GitHub Action that uploads an [ASK skill package](https://developer.amazon.com/en-US/docs/alexa/smapi/skill-package-api-reference.html)
